@@ -232,7 +232,7 @@ fn match_dynamic_page(url_path: &str, app_data: &AppData) -> Option<(String, Dyn
 
     for def in app_data.dynamic_defs.iter() {
         // Convert source path to a pattern (e.g., "blog/[slug].md" -> regex to match "blog/*")
-        let source_path_str = def.source_path.to_string_lossy();
+        let source_path_str = crate::run::path_to_url_path(&def.source_path);
         let source_without_ext = source_path_str.strip_suffix(".md").unwrap_or(&source_path_str);
 
         // Create the pattern by replacing [param] with a capture group
@@ -283,7 +283,7 @@ fn match_dynamic_page(url_path: &str, app_data: &AppData) -> Option<(String, Dyn
                         .unwrap_or(value_yaml);
 
                     return Some((
-                        def.source_path.to_string_lossy().to_string(),
+                        crate::run::path_to_url_path(&def.source_path),
                         DynamicContext {
                             param_name: def.param_name.clone(),
                             param_value,
