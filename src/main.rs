@@ -22,11 +22,17 @@ mod sitemap;
     subcommand_help_heading = "What can I do for you",
     disable_help_subcommand = true,
     disable_help_flag = true,
+    version,
+    disable_version_flag = true,
 )]
 struct Args {
     /// Show this help message
     #[arg(short, long, action = clap::ArgAction::Help, global = true)]
     help: (),
+
+    /// Show which version of Hugs this is
+    #[arg(short = 'V', long, action = clap::ArgAction::Version)]
+    version: (),
 
     #[command(subcommand)]
     command: Command,

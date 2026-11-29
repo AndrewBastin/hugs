@@ -1549,7 +1549,7 @@ fn yaml_value_to_string(value: &YamlValue) -> String {
 
 /// Generate URL for a dynamic page instance
 fn generate_dynamic_url(source_path: &Path, param_name: &str, value: &YamlValue) -> String {
-    let path_str = source_path.with_extension("").to_string_lossy().to_string();
+    let path_str = path_to_url_path(&source_path.with_extension(""));
     let placeholder = format!("[{}]", param_name);
     let value_str = yaml_value_to_string(value);
 
@@ -1583,7 +1583,7 @@ fn expand_dynamic_pages(dynamic_defs: &[DynamicPageDef]) -> Vec<PageInfo> {
 
             expanded.push(PageInfo {
                 url,
-                file_path: def.source_path.to_string_lossy().to_string(),
+                file_path: path_to_url_path(&def.source_path),
                 frontmatter,
             });
         }
@@ -1735,8 +1735,20 @@ fn build_macros_template(macros: &[MacroDefinition]) -> String {
     template
 }
 
+/// Joins a relative path's components with `/`, so URLs and page paths look the
+/// same on every OS (Windows paths use `\`).
+pub fn path_to_url_path(path: &Path) -> String {
+    path.components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(part) => Some(part.to_string_lossy()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 pub fn convert_file_path_to_url(path: &Path) -> String {
-    let path_str = path.with_extension("").to_string_lossy().to_string();
+    let path_str = path_to_url_path(&path.with_extension(""));
 
     if path_str == "index" {
         // Root index.md -> /
@@ -1825,7 +1837,7 @@ async fn scan_pages_raw(site_path: &PathBuf) -> Result<RawScanResult> {
                 })))
             } else {
                 let url = convert_file_path_to_url(&relative_path);
-                let file_path = relative_path.to_string_lossy().to_string();
+                let file_path = path_to_url_path(&relative_path);
 
                 Some(Ok(ParsedPage::Static(PageInfo {
                     url,
@@ -2270,7 +2282,7 @@ pub fn convert_path_to_base(path: &PathBuf, app_data: &AppData) -> Result<String
 
     // Get the parent directory of the file
     if let Some(parent) = relative.parent() {
-        let parent_str = parent.to_string_lossy();
+        let parent_str = path_to_url_path(parent);
         if parent_str.is_empty() {
             Ok(String::from("/"))
         } else {
@@ -2298,13 +2310,10 @@ pub fn convert_path_to_class(path: &PathBuf, app_data: &AppData) -> Result<Strin
         &without_ext
     };
 
-    let path_str = path_for_class
-        .to_str()
-        .ok_or_else(|| HugsError::PathInvalidUtf8 {
-            path: path.into(),
-        })?
-        .to_string()
-        .replace("/", " ");
+    if path_for_class.to_str().is_none() {
+        return Err(HugsError::PathInvalidUtf8 { path: path.into() });
+    }
+    let path_str = path_to_url_path(path_for_class).replace('/', " ");
 
     // For root index.md, path_str will be empty - use "index" instead
     if path_str.is_empty() {
@@ -2348,7 +2357,7 @@ pub fn render_dynamic_page_html(
     let base = if url_path.is_empty() || url_path == "/" {
         String::from("/")
     } else if let Some(parent) = std::path::Path::new(url_path).parent() {
-        let parent_str = parent.to_string_lossy();
+        let parent_str = path_to_url_path(parent);
         if parent_str.is_empty() {
             String::from("/")
         } else {
@@ -2449,6 +2458,23 @@ fn render_page_html_internal(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Paths are built with `join` so they use the OS separator (`\` on Windows);
+    // URLs must always come out with `/`.
+    #[test]
+    fn test_nested_paths_become_slash_urls() {
+        let post = Path::new("blog").join("2024").join("post.md");
+        assert_eq!(path_to_url_path(&post), "blog/2024/post.md");
+        assert_eq!(convert_file_path_to_url(&post), "/blog/2024/post");
+
+        let section_index = Path::new("blog").join("index.md");
+        assert_eq!(convert_file_path_to_url(&section_index), "/blog/");
+        assert_eq!(convert_file_path_to_url(Path::new("index.md")), "/");
+
+        let tag_page = Path::new("tags").join("[tag].md");
+        let value = YamlValue::String("rust".to_string());
+        assert_eq!(generate_dynamic_url(&tag_page, "tag", &value), "/tags/rust");
+    }
 
     #[test]
     fn test_parse_locale() {
