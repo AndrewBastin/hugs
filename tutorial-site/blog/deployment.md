@@ -111,7 +111,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Hugs
-        run: cargo install hugs
+        run: |
+          curl -fsSL https://github.com/AndrewBastin/hugs/releases/latest/download/hugs-linux-x64 -o hugs
+          chmod +x hugs
+          sudo mv hugs /usr/local/bin/
 
       - name: Build site
         run: hugs build . -o dist
@@ -133,14 +136,14 @@ Drop `dist/` into Netlify's web UI, or connect your repo. For automatic deploys,
 
 ```toml
 [build]
-  command = "cargo install hugs && hugs build . -o dist"
+  command = "curl -fsSL https://github.com/AndrewBastin/hugs/releases/latest/download/hugs-linux-x64 -o /tmp/hugs && chmod +x /tmp/hugs && /tmp/hugs build . -o dist"
   publish = "dist"
 ```
 
 ### Cloudflare Pages
 
 Connect your repo and set:
-- **Build command:** `cargo install hugs && hugs build . -o dist`
+- **Build command:** `curl -fsSL https://github.com/AndrewBastin/hugs/releases/latest/download/hugs-linux-x64 -o /tmp/hugs && chmod +x /tmp/hugs && /tmp/hugs build . -o dist`
 - **Output directory:** `dist`
 
 ### Vercel
@@ -149,24 +152,16 @@ Create `vercel.json`:
 
 ```json
 {
-  "buildCommand": "cargo install hugs && hugs build . -o dist",
+  "buildCommand": "curl -fsSL https://github.com/AndrewBastin/hugs/releases/latest/download/hugs-linux-x64 -o /tmp/hugs && chmod +x /tmp/hugs && /tmp/hugs build . -o dist",
   "outputDirectory": "dist"
 }
 ```
 
-### Faster CI with pre-built binaries
+### Pinning a Hugs version
 
-Skip Rust compilation by downloading the binary directly:
+The commands above download the latest release, which keeps builds fast since nothing is compiled. To keep builds reproducible, pin a version by replacing `latest/download` with `download/v0.2.0` (or whichever release you've tested).
 
-```yaml
-- name: Install Hugs
-  run: |
-    curl -L https://github.com/AndrewBastin/hugs/releases/latest/download/hugs-linux-x64 -o hugs
-    chmod +x hugs
-    sudo mv hugs /usr/local/bin/
-```
-
-Much faster deploys.
+The Linux binaries are statically linked, so they run on any host's build image.
 
 ### Custom 404 page
 
